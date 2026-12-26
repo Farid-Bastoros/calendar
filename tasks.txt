@@ -1,0 +1,10 @@
+# Your checklist. One item per line. Lines starting with # are ignored.
+#
+#   daily: something            shows every day
+#   mon: something              shows every Monday (sun mon tue wed thu fri sat)
+#   2026-12-28: something       shows on that date only
+#
+# This file is public, so keep private things out of it.
+
+daily: Task 1
+daily: Task 2

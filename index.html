@@ -5,97 +5,191 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendar</title>
 <!--
-  Options, added to the end of the address:
-    ?theme=light    light background (default is dark)
-    ?clock=1        show the time
-    ?start=mon      weeks start on Monday (default is Sunday)
-  Combine them with &, for example ?theme=light&clock=1
+  Checklist items live in tasks.txt, next to this file.
+  Options for the end of the address: ?theme=light  ?clock=1  ?start=mon
 -->
 <style>
-  :root { --bg:#0b0d10; --ink:#d9d5cb; --dim:#77766f; --accent:#e2a458; --on:#14100a; }
-  .light { --bg:#ece9e2; --ink:#24262a; --dim:#74726b; --accent:#a8501f; --on:#fff8f0; }
+  :root { --bg:#0b0d10; --line:#2b2e33; --ink:#dedace; --dim:#8b8980; --accent:#e2a458; --today:#1d1a15; --panel:#15181c; --red:#e5383b; }
+  .light { --bg:#ece9e2; --line:#c9c5bb; --ink:#24262a; --dim:#6b6962; --accent:#a8501f; --today:#fbf6ec; --panel:#f8f6f1; --red:#cf1f25; }
   * { box-sizing:border-box; margin:0; padding:0; }
-  html, body { height:100%; overflow:hidden; background:var(--bg); cursor:none; }
+  html, body { height:100%; overflow:hidden; background:var(--bg); }
   body { color:var(--ink); font-family:"Amazon Ember", Roboto, "Helvetica Neue", Arial, sans-serif; }
-  #stage { position:absolute; top:0; right:0; bottom:0; left:0; padding:9vh 7vw; display:flex; align-items:center; transition:transform 3s ease; }
-  #today { width:36%; }
-  #weekday { font-size:5.4vh; color:var(--accent); }
-  #day { font-size:42vh; line-height:.95; font-weight:200; letter-spacing:-.05em; margin-left:-.03em; }
-  #month { font-size:5.4vh; margin-top:1.5vh; }
-  #clock { font-size:5.4vh; color:var(--dim); margin-top:1.5vh; }
-  #grid { width:64%; height:100%; display:grid; grid-template-columns:repeat(7,1fr); font-variant-numeric:tabular-nums; }
-  #grid div { display:flex; align-items:center; justify-content:center; font-size:4.6vh; }
-  #grid .head { font-size:2.9vh; color:var(--dim); }
-  #grid .past { color:var(--dim); }
-  #grid .now span { display:block; width:9.4vh; height:9.4vh; line-height:9.4vh; text-align:center; border-radius:50%; background:var(--accent); color:var(--on); font-weight:600; }
-  @media (orientation:portrait) {
-    #stage { display:block; padding:7vh 7vw; }
-    #today, #grid { width:100%; }
-    #weekday, #month, #clock { font-size:5vw; }
-    #day { font-size:42vw; }
-    #grid { height:46vh; margin-top:5vh; }
-    #grid div { font-size:4.4vw; }
-    #grid .head { font-size:3vw; }
-    #grid .now span { width:9vw; height:9vw; line-height:9vw; }
-  }
+  #stage { position:absolute; top:0; right:0; bottom:0; left:0; padding:3.5vh 3vw; display:flex; flex-direction:column; transition:transform 3s ease; }
+  #top { height:7.5vh; display:flex; justify-content:space-between; align-items:flex-start; font-size:4.6vh; line-height:1.2; }
+  #clock { color:var(--dim); }
+  #heads, #grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+  #heads { height:4vh; font-size:2.4vh; color:var(--dim); }
+  #heads div { padding-left:.7vw; }
+  #grid { flex:1; min-height:0; border-top:1px solid var(--line); border-left:1px solid var(--line); }
+  .cell { position:relative; overflow:hidden; padding:.5vh .7vw; border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .num { font-size:2.9vh; line-height:3.5vh; }
+  .item { font-size:2.25vh; line-height:2.85vh; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .box { display:inline-block; position:relative; width:.72em; height:.72em; margin-right:.45em; border:1px solid currentColor; border-radius:.12em; }
+  .done { color:var(--dim); text-decoration:line-through; }
+  .done .box { background:var(--accent); border-color:var(--accent); }
+  .more { color:var(--dim); }
+  .today { background:var(--today); }
+  .today .num { color:var(--accent); font-weight:700; }
+  .past .num, .past .item { opacity:.5; }
+  .cross { position:absolute; top:0; left:0; width:100%; height:100%; }
+  .cross line { stroke:var(--red); stroke-width:3; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+  .sel { box-shadow:inset 0 0 0 3px var(--accent); }
+  #panel { position:absolute; top:0; right:0; bottom:0; left:0; background:var(--bg); display:flex; align-items:center; justify-content:center; }
+  #panel[hidden] { display:none; }
+  #sheet { width:62vw; max-height:86vh; overflow:hidden; background:var(--panel); padding:5vh 3vw; border-radius:1.5vh; }
+  #sheet h2 { font-size:5vh; font-weight:500; margin-bottom:2.5vh; }
+  .row { font-size:3.8vh; line-height:1.3; padding:1.2vh 1.2vw; border-radius:.8vh; }
+  .row.on { box-shadow:inset 0 0 0 3px var(--accent); }
+  #none { font-size:3.4vh; color:var(--dim); margin-bottom:2vh; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <div id="today">
-    <div id="weekday"></div>
-    <div id="day"></div>
-    <div id="month"></div>
-    <div id="clock" hidden></div>
-  </div>
+  <div id="top"><div id="title"></div><div id="clock"></div></div>
+  <div id="heads"></div>
   <div id="grid"></div>
 </div>
+<div id="panel" hidden><div id="sheet"></div></div>
 <script>
 (function () {
   var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-  var q = location.search;
-  var first = /[?&]start=mon/.test(q) ? 1 : 0;
-  var showClock = /[?&]clock=1/.test(q);
+  var q = location.search, first = /[?&]start=mon/.test(q) ? 1 : 0, showClock = /[?&]clock=1/.test(q);
   if (/[?&]theme=light/.test(q)) document.documentElement.className = 'light';
   function el(id) { return document.getElementById(id); }
-  el('clock').hidden = !showClock;
-
-  var drawn = '';
-  function cell(grid, text, cls) {
-    var d = document.createElement('div'), s = document.createElement('span');
-    if (cls) d.className = cls;
-    s.textContent = text;
-    d.appendChild(s);
-    grid.appendChild(d);
+  function load(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function add(parent, tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    parent.appendChild(n);
+    return n;
   }
-  function draw(now) {
-    var y = now.getFullYear(), m = now.getMonth(), t = now.getDate(), i;
-    el('weekday').textContent = DAYS[now.getDay()];
-    el('day').textContent = t;
-    el('month').textContent = MONTHS[m] + ' ' + y;
-    var grid = el('grid');
-    grid.innerHTML = '';
-    var lead = (new Date(y, m, 1).getDay() - first + 7) % 7;
-    var count = new Date(y, m + 1, 0).getDate();
-    grid.style.gridTemplateRows = '.7fr repeat(' + Math.ceil((lead + count) / 7) + ',1fr)';
-    for (i = 0; i < 7; i++) cell(grid, DAYS[(i + first) % 7].slice(0, 3), 'head');
-    for (i = 0; i < lead; i++) cell(grid, '');
-    for (i = 1; i <= count; i++) cell(grid, i, i === t ? 'now' : i < t ? 'past' : '');
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  var tasks = [], ticks = {}, year, month, today, count, drawn = '';
+  var sel = 0, open = 0, row = 0, lastKey = 0;
+  try { ticks = JSON.parse(load('ticks', '{}')) || {}; } catch (e) {}
+
+  function parse(text) {
+    tasks = [];
+    text.split(/\r?\n/).forEach(function (l) {
+      var m = /^\s*(daily|sun|mon|tue|wed|thu|fri|sat|\d{4}-\d\d-\d\d)[a-z]*\s*:\s*(.+?)\s*$/i.exec(l);
+      if (m) tasks.push({ when: m[1].toLowerCase(), text: m[2] });
+    });
+  }
+  function dateKey(d) { return year + '-' + pad(month + 1) + '-' + pad(d); }
+  function itemsFor(d) {
+    var k = dateKey(d), wd = DAYS[new Date(year, month, d).getDay()].slice(0, 3).toLowerCase();
+    return tasks.filter(function (t) { return t.when === 'daily' || t.when === wd || t.when === k; })
+      .map(function (t) { var id = k + '|' + t.text; return { id: id, text: t.text, done: !!ticks[id] }; });
+  }
+  function addItem(parent, cls, it) {
+    var n = add(parent, 'div', cls + (it.done ? ' done' : ''));
+    add(n, 'span', 'box');
+    n.appendChild(document.createTextNode(it.text));
+    return n;
+  }
+
+  function draw() {
+    var lead = (new Date(year, month, 1).getDay() - first + 7) % 7, i;
+    var rows = Math.ceil((lead + count) / 7), max = rows > 5 ? 3 : 4;
+    el('title').textContent = MONTHS[month] + ' ' + year;
+    var heads = el('heads'), grid = el('grid');
+    heads.innerHTML = ''; grid.innerHTML = '';
+    for (i = 0; i < 7; i++) add(heads, 'div', '', DAYS[(i + first) % 7].slice(0, 3));
+    grid.style.gridTemplateRows = 'repeat(' + rows + ',minmax(0,1fr))';
+    for (i = 0; i < rows * 7; i++) (function (d) {
+      if (d < 1 || d > count) { add(grid, 'div', 'cell'); return; }
+      var c = add(grid, 'div', 'cell' + (d < today ? ' past' : d === today ? ' today' : '') + (d === sel ? ' sel' : ''));
+      add(c, 'div', 'num', d);
+      var list = itemsFor(d), show = list.length > max ? max - 1 : list.length;
+      list.slice(0, show).forEach(function (it) { addItem(c, 'item', it); });
+      if (list.length > show) add(c, 'div', 'item more', '+' + (list.length - show) + ' more');
+      if (d < today) c.insertAdjacentHTML('beforeend', '<svg class="cross" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="6" y1="8" x2="94" y2="92"/><line x1="94" y1="8" x2="6" y2="92"/></svg>');
+      c.onclick = function () { lastKey = Date.now(); sel = d; openDay(); };
+    })(i - lead + 1);
+  }
+  function drawPanel() {
+    var s = el('sheet'), list = itemsFor(open);
+    s.innerHTML = '';
+    add(s, 'h2', '', DAYS[new Date(year, month, open).getDay()] + ', ' + MONTHS[month] + ' ' + open);
+    if (!list.length) add(s, 'div', '', 'Nothing for this day').id = 'none';
+    list.forEach(function (it, i) {
+      addItem(s, 'row' + (i === row ? ' on' : ''), it).onclick = function () { lastKey = Date.now(); row = i; press(); };
+    });
+    add(s, 'div', 'row' + (row === list.length ? ' on' : ''), 'Close').onclick = close;
+    var on = s.querySelector('.on');
+    if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  function openDay() {
+    open = sel; row = 0;
+    el('panel').hidden = false;
+    try { history.pushState({ day: open }, ''); } catch (e) {}
+    drawPanel();
+  }
+  function hide() { open = 0; el('panel').hidden = true; draw(); }
+  function close() { hide(); try { history.back(); } catch (e) {} }
+  // The remote's Back button closes the day.
+  window.addEventListener('popstate', function () { if (open) hide(); });
+  function press() {
+    var it = itemsFor(open)[row];
+    if (!it) { close(); return; }
+    if (it.done) delete ticks[it.id]; else ticks[it.id] = 1;
+    save('ticks', JSON.stringify(ticks));
+    drawPanel();
+  }
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode, step = { 37: -1, 38: -7, 39: 1, 40: 7 }[k], ok = k === 13 || k === 23 || k === 32;
+    if (!step && !ok && k !== 27) return;
+    e.preventDefault();
+    lastKey = Date.now();
+    if (open) {
+      if (k === 38) row = Math.max(0, row - 1);
+      if (k === 40) row = Math.min(itemsFor(open).length, row + 1);
+      if (ok) press(); else if (k === 27) close(); else drawPanel();
+      return;
+    }
+    if (k === 27) { sel = 0; draw(); return; }
+    if (!sel) sel = today;                       // first press just shows the marker
+    else if (ok) { openDay(); return; }
+    else if (sel + step >= 1 && sel + step <= count) sel += step;
+    draw();
+  });
+
+  function fetchTasks() {
+    var x = new XMLHttpRequest();
+    x.open('GET', 'tasks.txt?t=' + Date.now());
+    x.onload = function () {
+      if (x.status !== 200 || x.responseText === load('tasks', '')) return;
+      save('tasks', x.responseText);
+      parse(x.responseText);
+      if (open) { row = 0; drawPanel(); } else draw();
+    };
+    x.send();
   }
   function tick() {
     var now = new Date(), key = now.toDateString();
-    if (key !== drawn) { draw(now); drawn = key; }
-    if (showClock) {
-      var h = now.getHours(), min = now.getMinutes();
-      el('clock').textContent = (h % 12 || 12) + ':' + (min < 10 ? '0' : '') + min + (h < 12 ? ' am' : ' pm');
+    if (key !== drawn) {
+      drawn = key;
+      if (open) close();
+      year = now.getFullYear(); month = now.getMonth(); today = now.getDate();
+      count = new Date(year, month + 1, 0).getDate();
+      sel = 0;
+      draw();
     }
+    if (sel && Date.now() - lastKey > 60000) { if (open) close(); sel = 0; draw(); }
+    if (showClock) el('clock').textContent = (now.getHours() % 12 || 12) + ':' + pad(now.getMinutes()) + (now.getHours() < 12 ? ' am' : ' pm');
     // Slow drift so the same pixels are not lit all day.
     var a = Math.floor(now.getTime() / 120000);
-    el('stage').style.transform = 'translate(' + (Math.sin(a * 0.7) * 1.6).toFixed(2) + 'vw,' + (Math.cos(a * 0.45) * 2.2).toFixed(2) + 'vh)';
+    el('stage').style.transform = 'translate(' + (Math.sin(a * 0.7) * 0.8).toFixed(2) + 'vw,' + (Math.cos(a * 0.45) * 1.2).toFixed(2) + 'vh)';
   }
+  parse(load('tasks', ''));
   tick();
+  fetchTasks();
   setInterval(tick, 5000);
+  setInterval(fetchTasks, 120000);
 })();
 </script>
 </body>
