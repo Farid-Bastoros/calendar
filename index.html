@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar</title>
+<!--
+  Options, added to the end of the address:
+    ?theme=light    light background (default is dark)
+    ?clock=1        show the time
+    ?start=mon      weeks start on Monday (default is Sunday)
+  Combine them with &, for example ?theme=light&clock=1
+-->
+<style>
+  :root { --bg:#0b0d10; --ink:#d9d5cb; --dim:#77766f; --accent:#e2a458; --on:#14100a; }
+  .light { --bg:#ece9e2; --ink:#24262a; --dim:#74726b; --accent:#a8501f; --on:#fff8f0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; overflow:hidden; background:var(--bg); cursor:none; }
+  body { color:var(--ink); font-family:"Amazon Ember", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  #stage { position:absolute; top:0; right:0; bottom:0; left:0; padding:9vh 7vw; display:flex; align-items:center; transition:transform 3s ease; }
+  #today { width:36%; }
+  #weekday { font-size:5.4vh; color:var(--accent); }
+  #day { font-size:42vh; line-height:.95; font-weight:200; letter-spacing:-.05em; margin-left:-.03em; }
+  #month { font-size:5.4vh; margin-top:1.5vh; }
+  #clock { font-size:5.4vh; color:var(--dim); margin-top:1.5vh; }
+  #grid { width:64%; height:100%; display:grid; grid-template-columns:repeat(7,1fr); font-variant-numeric:tabular-nums; }
+  #grid div { display:flex; align-items:center; justify-content:center; font-size:4.6vh; }
+  #grid .head { font-size:2.9vh; color:var(--dim); }
+  #grid .past { color:var(--dim); }
+  #grid .now span { display:block; width:9.4vh; height:9.4vh; line-height:9.4vh; text-align:center; border-radius:50%; background:var(--accent); color:var(--on); font-weight:600; }
+  @media (orientation:portrait) {
+    #stage { display:block; padding:7vh 7vw; }
+    #today, #grid { width:100%; }
+    #weekday, #month, #clock { font-size:5vw; }
+    #day { font-size:42vw; }
+    #grid { height:46vh; margin-top:5vh; }
+    #grid div { font-size:4.4vw; }
+    #grid .head { font-size:3vw; }
+    #grid .now span { width:9vw; height:9vw; line-height:9vw; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="today">
+    <div id="weekday"></div>
+    <div id="day"></div>
+    <div id="month"></div>
+    <div id="clock" hidden></div>
+  </div>
+  <div id="grid"></div>
+</div>
+<script>
+(function () {
+  var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var q = location.search;
+  var first = /[?&]start=mon/.test(q) ? 1 : 0;
+  var showClock = /[?&]clock=1/.test(q);
+  if (/[?&]theme=light/.test(q)) document.documentElement.className = 'light';
+  function el(id) { return document.getElementById(id); }
+  el('clock').hidden = !showClock;
+
+  var drawn = '';
+  function cell(grid, text, cls) {
+    var d = document.createElement('div'), s = document.createElement('span');
+    if (cls) d.className = cls;
+    s.textContent = text;
+    d.appendChild(s);
+    grid.appendChild(d);
+  }
+  function draw(now) {
+    var y = now.getFullYear(), m = now.getMonth(), t = now.getDate(), i;
+    el('weekday').textContent = DAYS[now.getDay()];
+    el('day').textContent = t;
+    el('month').textContent = MONTHS[m] + ' ' + y;
+    var grid = el('grid');
+    grid.innerHTML = '';
+    var lead = (new Date(y, m, 1).getDay() - first + 7) % 7;
+    var count = new Date(y, m + 1, 0).getDate();
+    grid.style.gridTemplateRows = '.7fr repeat(' + Math.ceil((lead + count) / 7) + ',1fr)';
+    for (i = 0; i < 7; i++) cell(grid, DAYS[(i + first) % 7].slice(0, 3), 'head');
+    for (i = 0; i < lead; i++) cell(grid, '');
+    for (i = 1; i <= count; i++) cell(grid, i, i === t ? 'now' : i < t ? 'past' : '');
+  }
+  function tick() {
+    var now = new Date(), key = now.toDateString();
+    if (key !== drawn) { draw(now); drawn = key; }
+    if (showClock) {
+      var h = now.getHours(), min = now.getMinutes();
+      el('clock').textContent = (h % 12 || 12) + ':' + (min < 10 ? '0' : '') + min + (h < 12 ? ' am' : ' pm');
+    }
+    // Slow drift so the same pixels are not lit all day.
+    var a = Math.floor(now.getTime() / 120000);
+    el('stage').style.transform = 'translate(' + (Math.sin(a * 0.7) * 1.6).toFixed(2) + 'vw,' + (Math.cos(a * 0.45) * 2.2).toFixed(2) + 'vh)';
+  }
+  tick();
+  setInterval(tick, 5000);
+})();
+</script>
+</body>
+</html>
